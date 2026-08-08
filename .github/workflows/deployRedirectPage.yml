@@ -1,0 +1,29 @@
+name: Deploy Redirect Page
+on:
+  workflow_dispatch:
+permissions: read-all
+jobs:
+  add-redirect-page:
+    name: Add redirect page to GitHub releases
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add redirect page
+        run: echo "<meta http-equiv='refresh' content='0;url=https://github.com/HoloPrint-MC/geyserfix/releases'>" > index.html
+      - name: Upload files as artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: add-redirect-page
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

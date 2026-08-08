@@ -1,0 +1,14 @@
+{
+	"tasks": {
+		"build": "deno run --allow-net --allow-read --allow-write --allow-env build.ts",
+		"release": "deno run --allow-net --allow-read --allow-env release.ts"
+	},
+	"imports": {
+		"@actions/core": "npm:@actions/core@^3.0.1",
+		"@minecraft/bedrock-schemas": "npm:@minecraft/bedrock-schemas@1.26.20-beta.21",
+		"@octokit/request-error": "npm:@octokit/request-error@^7.1.1",
+		"@octokit/rest": "npm:@octokit/rest@^22.0.1",
+		"@octokit/types": "npm:@octokit/types@^17.0.0",
+		"fflate": "npm:fflate@^0.8.2"
+	}
+}

@@ -14,6 +14,10 @@ const [owner, repo] = GITHUB_REPOSITORY.split("/");
 if(!owner || !repo) {
 	throw new Error("GITHUB_REPOSITORY environment variable must be in 'owner/repo' format");
 }
+const GITHUB_EVENT_NAME = Deno.env.get("GITHUB_EVENT_NAME");
+if(!GITHUB_EVENT_NAME) {
+	throw new Error("GITHUB_EVENT_NAME environment variable is missing somehow... (did github break again?!?!)");
+}
 
 const octokit = new Octokit({
 	auth: GITHUB_TOKEN,
@@ -58,10 +62,15 @@ if(import.meta.main) {
 		repo,
 	});
 	
+	let publishedCount = 0;
 	for(const release of releases) {
-		// Delete any existing release with the same name
-		const existingRelease = existingReleases.find(r => r.name == release.name);
+		// Delete any existing release with the same tag/name if not triggered by schedule
+		const existingRelease = existingReleases.find(r => r.tag_name == release.tag_name || r.name == release.name);
 		if(existingRelease) {
+			if(GITHUB_EVENT_NAME == "schedule") {
+				console.log(`Tag ${release.tag_name} already exists, skipping release (triggered by cron)...`);
+				continue;
+			}
 			console.log(`Deleting existing release ${existingRelease.name}...`);
 			await octokit.rest.repos.deleteRelease({
 				owner,
@@ -100,7 +109,8 @@ if(import.meta.main) {
 		});
 		
 		console.log(`Successfully published release ${release.tag_name}`);
+		publishedCount++;
 	}
 	
-	console.log(`Release complete: Successfully published ${releases.length} release${releases.length > 1? "s" : ""}!`);
+	console.log(`Release complete: Successfully published ${publishedCount} release${publishedCount == 1 ? "" : "s"}!`);
 }

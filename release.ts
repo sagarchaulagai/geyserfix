@@ -67,7 +67,7 @@ if(import.meta.main) {
 		// Delete any existing release with the same tag/name if not triggered by schedule
 		const existingRelease = existingReleases.find(r => r.tag_name == release.tag_name || r.name == release.name);
 		if(existingRelease) {
-			if(GITHUB_EVENT_NAME == "schedule") {
+			if(GITHUB_EVENT_NAME == "schedule" || (GITHUB_EVENT_NAME == "workflow_dispatch" && Deno.env.get("MANUAL_TRIGGER_RERELEASE") !== "true")) {
 				console.log(`Tag ${release.tag_name} already exists, skipping release (triggered by cron)...`);
 				continue;
 			}

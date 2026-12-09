@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '0 0 * * *'
   workflow_dispatch:
+    inputs:
+      manual_trigger_rerelease:
+        description: "Rerelease old versions"
+        required: false
+        type: boolean
+        default: false
   push:
     branches: [main]
 permissions:
@@ -31,4 +37,5 @@ jobs:
         if: steps.build.outputs.has_new_releases == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MANUAL_TRIGGER_RERELEASE: ${{ inputs.manual_trigger_rerelease || false }}
         run: deno task release

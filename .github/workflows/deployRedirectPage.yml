@@ -8,11 +8,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Add redirect page
-        run: echo "<meta http-equiv='refresh' content='0;url=https://github.com/HoloPrint-MC/geyserfix/releases'>" > index.html
+        run: |
+          mkdir -p public
+          echo "<meta http-equiv='refresh' content='0;url=https://github.com/${{ github.repository }}/releases'>" > public/index.html
       - name: Upload files as artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: .
+          path: public
   deploy:
     name: Deploy to GitHub Pages
     needs: add-redirect-page

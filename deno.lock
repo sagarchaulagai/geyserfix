@@ -6,7 +6,8 @@
     "npm:@octokit/request-error@^7.1.1": "7.1.1",
     "npm:@octokit/rest@^22.0.1": "22.0.1",
     "npm:@octokit/types@17": "17.0.0",
-    "npm:fflate@~0.8.2": "0.8.3"
+    "npm:fflate@~0.8.2": "0.8.3",
+    "npm:molang@2.0.1": "2.0.1"
   },
   "npm": {
     "@actions/core@3.0.1": {
@@ -140,6 +141,9 @@
     },
     "json-with-bigint@3.5.10": {
       "integrity": "sha512-Vcx+JVNEBts/xfcoCS69sKrOhOk/3TVlvlT+XzUOefVKnnrbYSCKpDCm10pohsJFtsJVYnwa/cXRZ4eElzaM6w=="
+    },
+    "molang@2.0.1": {
+      "integrity": "sha512-zVD9mAgv6MmpVGj54hS1EzG86Q6P2bwt8sP8uHiQT65e2e92nbnItrpjH0C6W65YxXNXrbiaEI4N0DCkcjdEFA=="
     },
     "tunnel@0.0.6": {
       "integrity": "sha512-1h/Lnq9yajKY2PEbBadPXj3VxsDDu844OnaAo52UVmIzIvwwtBPIuNvkjuzBlTWpfJyUbG3ez0KSBibQkj4ojg=="

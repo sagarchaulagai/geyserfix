@@ -1,5 +1,6 @@
 {
 	"tasks": {
+		"test": "deno test --allow-read",
 		"build": "deno run --allow-net --allow-read --allow-write --allow-env build.ts",
 		"release": "deno run --allow-net --allow-read --allow-env release.ts"
 	},

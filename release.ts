@@ -1,5 +1,6 @@
 import { Octokit } from "@octokit/rest";
 import { RequestError } from "@octokit/request-error";
+import { CHANNEL, CREATOR } from "./branding.ts";
 import type { ReleaseInfo } from "./types.ts";
 
 const GITHUB_TOKEN = Deno.env.get("GITHUB_TOKEN");
@@ -57,18 +58,18 @@ async function waitForTagDeletion(owner: string, repo: string, tagName: string, 
 if(import.meta.main) {
 	const manifestPath = `${Deno.cwd()}/dist/new_releases.json`;
 	const releases: ReleaseInfo[] = JSON.parse(await Deno.readTextFile(manifestPath));
-	const { data: existingReleases } = await octokit.rest.repos.listReleases({
+	const existingReleases = await octokit.paginate(octokit.rest.repos.listReleases, {
 		owner,
 		repo,
 	});
 	
 	let publishedCount = 0;
 	for(const release of releases) {
-		// Delete any existing release with the same tag/name if not triggered by schedule
+		// Replacing a published release must be explicitly requested in the manual workflow.
 		const existingRelease = existingReleases.find(r => r.tag_name == release.tag_name || r.name == release.name);
 		if(existingRelease) {
-			if(GITHUB_EVENT_NAME == "schedule" || (GITHUB_EVENT_NAME == "workflow_dispatch" && Deno.env.get("MANUAL_TRIGGER_RERELEASE") !== "true")) {
-				console.log(`Tag ${release.tag_name} already exists, skipping release (triggered by cron)...`);
+			if(GITHUB_EVENT_NAME !== "workflow_dispatch" || Deno.env.get("MANUAL_TRIGGER_RERELEASE") !== "true") {
+				console.log(`Tag ${release.tag_name} already exists, keeping the published release.`);
 				continue;
 			}
 			console.log(`Deleting existing release ${existingRelease.name}...`);
@@ -88,7 +89,12 @@ if(import.meta.main) {
 			await sleep(5000); // wait a bit, otherwise there can be a race condition causing it to be published as a draft: https://github.com/cli/cli/issues/8458
 		}
 		console.log(`Creating release for ${release.tag_name}...`);
-		const notes = `Automated build based on GeyserIntegratedPack v${release.version}.\n\nThis resource pack overrides [GeyserIntegratedPack](https://github.com/GeyserMC/GeyserIntegratedPack), allowing HoloPrint usage on Java-Bedrock crossplay servers that use [Geyser](https://geysermc.org).\n\nFor more information, please visit [the HoloPrint Wiki](https://holoprint-mc.github.io/wiki/geyser-fix).`;
+		const notes = [
+			`**Item Controls edition** by [${CREATOR}](${CHANNEL}) for GeyserIntegratedPack **v${release.version}**.`,
+			"Download the **.mcpack** under Assets and open it in Minecraft Bedrock. If you already have a fixer for this version, remove the old fixer before importing.",
+			"Put the fixer **above** your original [HoloPrint](https://holoprint-mc.github.io/) structure pack in Global Resources, then rejoin the server. Swing a stick in the air to move a visible hologram.",
+			`This build uses the default HoloPrint 1.4.0 item controls and ten backup slots. [Installation and troubleshooting](https://github.com/${owner}/${repo}#installation)`
+		].join("\n\n");
 		const { data: releaseData } = await octokit.rest.repos.createRelease({
 			owner,
 			repo,

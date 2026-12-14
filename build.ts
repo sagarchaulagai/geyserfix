@@ -1,25 +1,24 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import * as ghActionsCore from "@actions/core";
 import type { ReleaseInfo, Manifest, GetActionArtifactsResponse } from "./types.ts";
-import type { RenderController } from "@minecraft/bedrock-schemas/rp";
+import { installPlayerControls } from "./playerControls.ts";
+import { CHANNEL, CREATOR } from "./branding.ts";
 
 const UPSTREAM_REPO = "GeyserMC/GeyserIntegratedPack";
-const GITHUB_TOKEN = Deno.env.get("GITHUB_TOKEN");
-if(!GITHUB_TOKEN) {
-	throw new Error("GITHUB_TOKEN environment variable is required");
-}
-const GITHUB_REPOSITORY = Deno.env.get("GITHUB_REPOSITORY");
-if(!GITHUB_REPOSITORY) {
-	throw new Error("GITHUB_REPOSITORY environment variable is required");
-}
 
 function fetchWithHeaders(url: string): Promise<Response> {
+	const GITHUB_TOKEN = Deno.env.get("GITHUB_TOKEN");
+	if(!GITHUB_TOKEN) {
+		throw new Error("GITHUB_TOKEN is required to download GitHub artifacts. For a local build, use --file <pack.mcpack>.");
+	}
 	return fetch(url, {
 		headers: {
 			"User-Agent": "GeyserFix-Build-Script",
 			"Accept": "application/vnd.github+json",
 			"Authorization": `Bearer ${GITHUB_TOKEN}`,
 		}
+	}).then(res => {
+		if(!res.ok) throw new Error(`GitHub returned HTTP ${res.status} for ${url}`);
+		return res;
 	});
 }
 
@@ -34,7 +33,7 @@ async function downloadArtifactZip(artifactUrl: string): Promise<Uint8Array> {
 	return await res.bytes();
 }
 
-async function processPack(mcpackBuffer: Uint8Array): Promise<{
+export async function processPack(mcpackBuffer: Uint8Array): Promise<{
 	transformedBuffer: Uint8Array<ArrayBuffer>;
 	version: string;
 }> {
@@ -42,18 +41,15 @@ async function processPack(mcpackBuffer: Uint8Array): Promise<{
 	
 	delete packFiles["entity/armor_stand.entity.json"];
 	
-	const playerRenderControllers: RenderController = JSON.parse(strFromU8(packFiles["render_controllers/player.render_controllers.json"]));
-	delete playerRenderControllers["render_controllers"]["controller.render.player.first_person"];
-	delete playerRenderControllers["render_controllers"]["controller.render.player.third_person"];
-	packFiles["render_controllers/player.render_controllers.json"] = strToU8(JSON.stringify(playerRenderControllers));
-	
+	installPlayerControls(packFiles);
+
 	const manifest: Manifest = JSON.parse(strFromU8(packFiles["manifest.json"]));
 	let version = manifest.header.version;
 	if(Array.isArray(version)) {
 		version = version.join(".");
 	}
-	manifest.header.name = `§uHoloPrint§r Fixer for Geyser v${version}`;
-	manifest.header.description = `§bMade by lightningimj§r | https://holoprint-mc.github.io/wiki/geyser-fix\nOverrides GeyserIntegratedPack v${version}, allowing you to use §uHoloPrint§r on Java-Bedrock crossplay servers that use Geyser.`;
+	manifest.header.name = `§uHoloPrint§r Fixer for Geyser v${version} | Item Controls`;
+	manifest.header.description = `§bMade by ${CREATOR}§r | ${CHANNEL}\nPlace above your HoloPrint structure pack in Global Resources. Requires GeyserIntegratedPack v${version} on the server.`;
 	manifest.modules[0].version = [100, 0, 0]; // this will override the pack sent from the server
 	packFiles["manifest.json"] = strToU8(JSON.stringify(manifest));
 	
@@ -72,8 +68,9 @@ if(import.meta.main) {
 		recursive: true
 	});
 	
-	// fortesting
-	const localFile = Deno.args.includes("--file") ? Deno.args[Deno.args.indexOf("--file") + 1] : null;
+	const fileIndex = Deno.args.indexOf("--file");
+	const localFile = fileIndex < 0 ? null : Deno.args[fileIndex + 1];
+	if(fileIndex >= 0 && !localFile) throw new Error("Expected --file <pack.mcpack>");
 	const newReleases: ReleaseInfo[] = [];
 	
 	if(localFile) {
@@ -92,7 +89,7 @@ if(import.meta.main) {
 		});
 	} else {
 		const artifacts = await fetchUpstreamArtifacts();
-		const processedVersions = new Set<string>();
+		const byVersion = new Map<string, ReleaseInfo>();
 		
 		for(const artifact of artifacts) {
 			const artifactZip = await downloadArtifactZip(artifact.archive_download_url);
@@ -107,21 +104,24 @@ if(import.meta.main) {
 			const assetPath = `${distDir}/${assetName}`;
 			
 			await Deno.writeFile(assetPath, processedPackBuffer);
-			newReleases.push({
+			// Artifacts are oldest first. Publish the newest build of each version once.
+			byVersion.set(version, {
 				tag_name: tagName,
 				name: `HoloPrint Fixer for Geyser v${version}`,
 				version: version,
 				asset_path: assetPath,
 				asset_name: assetName
 			});
-			
-			processedVersions.add(version);
 		}
+		newReleases.push(...byVersion.values());
 	}
 	
 	await Deno.writeTextFile(`${distDir}/new_releases.json`, JSON.stringify(newReleases, null, "\t"));
 	
-	ghActionsCore.setOutput("has_new_releases", newReleases.length > 0);
+	if(Deno.env.get("GITHUB_OUTPUT")) {
+		const ghActionsCore = await import("@actions/core");
+		ghActionsCore.setOutput("has_new_releases", newReleases.length > 0);
+	}
 	
 	if(newReleases.length == 0) {
 		console.log("Build complete: No new releases found.");
